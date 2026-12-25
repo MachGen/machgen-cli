@@ -1,7 +1,15 @@
 # MachGen CLI
 
-Install with `uv tool install machgen-cli` after publication, or use
-`uv tool install .` from this directory. Python 3.11 or newer is required.
+Install or update on macOS or Linux from the latest GitHub main branch.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/MachGen/machgen-cli/main/install.sh | sh
+```
+
+The installer uses [uv](https://docs.astral.sh/uv/) to manage a separate
+Python environment. It installs uv if needed. If your shell cannot find
+`machgen`, add the printed bin directory to PATH and restart your terminal
+or coding agent. To install from a local checkout, use `uv tool install .`.
 
 Run `machgen auth login` on a computer with a browser and an OS keyring.
 Browser login requires a server offering the regular OAuth scope. For CI
