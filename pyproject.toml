@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "machgen-cli"
+version = "0.1.0"
+description = "Generate media from local files and manage MachGen tasks"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["machgen-client==0.3.0", "httpx>=0.28,<1", "keyring>=25", "filelock>=3.16", "platformdirs>=4", "pydantic>=2.12.5"]
+
+[project.scripts]
+machgen = "machgen_cli.main:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
