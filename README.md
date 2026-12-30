@@ -21,6 +21,9 @@ credentials only.
 machgen auth status
 machgen models list --json
 machgen balance
+machgen search "Official launch photos of the Xiaomi SU7 Ultra" --json
+machgen search "Xiaomi SU7 Ultra" --no-web --max-num-images 5 --max-num-videos 0 --wait --json
+machgen task get TASK_ID
 machgen upload ./motion.mp4 --json
 machgen generate video --model Magi-2 --video ./motion.mp4 \
   --prompt "Follow the camera movement" --height 720 --duration 5 --wait
@@ -28,6 +31,8 @@ machgen generate image --model MODEL --prompt "A red kite" --height 1024 --json
 machgen task wait TASK_ID
 machgen download TASK_ID -o result.png
 ```
+
+Search returns a task ID. Add `--wait` to print the search result directly.
 
 Use a supported model and settings from `models get MODEL`. Pass local
 files, HTTPS URLs, or reusable `@input/` handles. For media-priced video modes, `--dry-run` uploads local

@@ -16,6 +16,8 @@ from pydantic import ValidationError
 from machgen.client import MachGenClient, TaskInput
 from machgen_cli import auth
 
+_SEARCH_LIMITS = ("max_num_text_results", "max_num_images", "max_num_videos")
+
 
 def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(prog="machgen")
@@ -38,6 +40,26 @@ def parser() -> argparse.ArgumentParser:
     download = commands.add_parser("download")
     download.add_argument("id")
     download.add_argument("-o", "--output", type=Path, required=True)
+    search = commands.add_parser("search")
+    search.add_argument("query")
+    search.add_argument(
+        "--web",
+        action=argparse.BooleanOptionalAction,
+        help="Include web text and references unless the limit is zero.",
+    )
+    search.add_argument(
+        "--image",
+        action=argparse.BooleanOptionalAction,
+        help="Include images unless the limit is zero.",
+    )
+    for name in _SEARCH_LIMITS:
+        search.add_argument(
+            "--" + name.replace("_", "-"),
+            type=int,
+            help="Default 10. Use 0 to disable.",
+        )
+    search.add_argument("--wait", action="store_true")
+    search.add_argument("--timeout", type=int, default=900)
     gen = commands.add_parser("generate")
     gen.add_argument("kind", choices=["image", "video"])
     gen.add_argument("--model", required=True)
@@ -200,6 +222,32 @@ def run(client: httpx.Client, args: argparse.Namespace) -> dict:
             return {"local_session_removed": True}
         request(client, "GET", "models")
         return {"authenticated": True}
+    if args.command == "search":
+        if args.timeout <= 0:
+            raise ValueError("--timeout must be positive.")
+        limits = {
+            name: value
+            for name in _SEARCH_LIMITS
+            if (value := getattr(args, name)) is not None
+        }
+        if any(value < 0 for value in limits.values()):
+            raise ValueError("Search limits must be non-negative.")
+        options = {**limits}
+        for flag in ("web", "image"):
+            if (enabled := getattr(args, flag)) is not None:
+                options[flag] = enabled
+        payload = {"task_type": "WEB_SEARCH", "prompt": args.query}
+        if options:
+            payload["search"] = options
+        result = request(client, "POST", "generate", json=payload)
+        if not args.wait:
+            return result
+        task_id = result["task_id"]
+        print(f"Submitted {task_id}", file=sys.stderr)
+        result = task(client, task_id, args.timeout)
+        if result["status"] == "FAILED":
+            return result
+        return result["task_output"]["json"]
     if args.command == "balance":
         return request(client, "GET", "billing/account")
     if args.command == "models":

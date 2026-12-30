@@ -29,6 +29,75 @@ class CliTest(unittest.TestCase):
             httpx.Client(base_url=auth.SITE, transport=httpx.MockTransport(handler))
         )
 
+    def test_search_forwards_explicit_limits_including_zero(self):
+        def handler(request):
+            self.assertEqual(
+                json.loads(request.content)["search"],
+                {
+                    "max_num_text_results": 0,
+                    "max_num_images": 5,
+                    "max_num_videos": 0,
+                },
+            )
+            return httpx.Response(200, json={"task_id": "search-2"})
+
+        args = parser().parse_args(
+            [
+                "search",
+                "car photos",
+                "--max-num-text-results",
+                "0",
+                "--max-num-images",
+                "5",
+                "--max-num-videos",
+                "0",
+            ]
+        )
+        self.assertEqual(run(self.client(handler), args), {"task_id": "search-2"})
+
+    def test_search_forwards_disabled_flags_without_changing_limits(self):
+        def handler(request):
+            self.assertEqual(
+                json.loads(request.content)["search"],
+                {
+                    "web": False,
+                    "image": False,
+                    "max_num_images": 3,
+                },
+            )
+            return httpx.Response(200, json={"task_id": "video-only"})
+
+        args = parser().parse_args(
+            ["search", "cars", "--no-web", "--no-image", "--max-num-images", "3"]
+        )
+        self.assertEqual(run(self.client(handler), args), {"task_id": "video-only"})
+
+    def test_search_prints_the_structured_result(self):
+        result = {
+            "search_result": "Found",
+            "image_results": [],
+            "video_results": [],
+            "references": [],
+        }
+
+        def handler(request):
+            if request.method == "GET":
+                self.assertEqual(request.url.path, "/api/v0/tasks/search-1")
+                return httpx.Response(
+                    200, json={"status": "COMPLETED", "task_output": {"json": result}}
+                )
+            self.assertEqual(request.url.path, "/api/v0/generate")
+            self.assertEqual(
+                json.loads(request.content),
+                {"task_type": "WEB_SEARCH", "prompt": "car photos"},
+            )
+            return httpx.Response(200, json={"task_id": "search-1"})
+
+        args = parser().parse_args(["search", "car photos", "--json"])
+        self.assertEqual(run(self.client(handler), args), {"task_id": "search-1"})
+        args = parser().parse_args(["search", "car photos", "--wait", "--json"])
+        self.assertEqual(run(self.client(handler), args), result)
+
     def test_large_video_resumes_then_submits_only_the_handle(self):
         size = 200 * 1024 * 1024
         chunk = 8 * 1024 * 1024
